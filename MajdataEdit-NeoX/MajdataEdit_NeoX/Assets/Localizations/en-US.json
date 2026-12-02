@@ -62,6 +62,7 @@
   "Gui_Ok": "OK",
   "Gui_Open": "Open",
   "Gui_PlaybackSpeed": "Speed",
+  "Gui_PvOffset": "PV diff",
   "Gui_Record": "Record",
   "Gui_Recover": "Recover",
   "Gui_Reload": "Reload",

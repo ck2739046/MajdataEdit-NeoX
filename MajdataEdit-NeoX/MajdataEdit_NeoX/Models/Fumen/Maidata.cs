@@ -103,6 +103,49 @@ public sealed partial class MaidataFile : ObservableObject, IDisposable
 
     private float _offset;
     public float Offset { get => _offset; set => Set(ref _offset, value); }
+
+    /// <summary>PV 相对音频的偏移（秒）；持久化为 &amp;pv_offset command。</summary>
+    public float PvOffset
+    {
+        get
+        {
+            foreach (var command in Commands)
+            {
+                if (!string.Equals(command.Key, "pv_offset", StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                return float.TryParse(command.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var value) &&
+                       !float.IsNaN(value) && !float.IsInfinity(value)
+                    ? value
+                    : 0f;
+            }
+
+            return 0f;
+        }
+        set
+        {
+            var normalized = float.IsNaN(value) || float.IsInfinity(value) ? 0f : value;
+            var text = normalized.ToString("R", CultureInfo.InvariantCulture);
+            MutSimaiCommand? target = null;
+            for (var i = Commands.Count - 1; i >= 0; i--)
+            {
+                var command = Commands[i];
+                if (!string.Equals(command.Key, "pv_offset", StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                if (target is null)
+                    target = command;
+                else
+                    Commands.RemoveAt(i);
+            }
+
+            if (target is null)
+                Commands.Add(new MutSimaiCommand("pv_offset", text));
+            else
+                target.Value = text;
+        }
+    }
+
     private void Set<T>(ref T field, T value, [CallerMemberName] string? name = null)
     {
         if (EqualityComparer<T>.Default.Equals(field, value)) return;

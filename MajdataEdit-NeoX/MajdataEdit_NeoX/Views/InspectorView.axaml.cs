@@ -47,6 +47,9 @@ public partial class InspectorView : UserControl
     [GeneratedDirectProperty(DefaultBindingMode = BindingMode.TwoWay)]
     public partial float Offset { get; set; }
 
+    [GeneratedDirectProperty(DefaultBindingMode = BindingMode.TwoWay)]
+    public partial float PvOffset { get; set; }
+
 
 
 
@@ -73,8 +76,19 @@ public partial class InspectorView : UserControl
         // 滚轮逻辑之前，保证鼠标滚轮和触摸板按同一固定步进走。
         OffsetBox.AddHandler(InputElement.PointerWheelChangedEvent, Offset_PointerWheelChanged, RoutingStrategies.Tunnel);
         OffsetBoxWide.AddHandler(InputElement.PointerWheelChangedEvent, Offset_PointerWheelChanged, RoutingStrategies.Tunnel);
+        PvOffsetBox.AddHandler(InputElement.PointerWheelChangedEvent, PvOffset_PointerWheelChanged, RoutingStrategies.Tunnel);
+        PvOffsetBoxWide.AddHandler(InputElement.PointerWheelChangedEvent, PvOffset_PointerWheelChanged, RoutingStrategies.Tunnel);
         SpeedBox.AddHandler(InputElement.PointerWheelChangedEvent, Speed_PointerWheelChanged, RoutingStrategies.Tunnel);
         SpeedBoxWide.AddHandler(InputElement.PointerWheelChangedEvent, Speed_PointerWheelChanged, RoutingStrategies.Tunnel);
+    }
+
+    private void PvOffset_PointerWheelChanged(object? sender, PointerWheelEventArgs e)
+    {
+        var direction = Math.Sign(e.Delta.Y);
+        if (direction == 0) return;
+
+        PvOffset = MathF.Round((PvOffset + direction * 0.005f) * 1000f) / 1000f;
+        e.Handled = true;
     }
 
     private void Offset_PointerWheelChanged(object? sender, PointerWheelEventArgs e)

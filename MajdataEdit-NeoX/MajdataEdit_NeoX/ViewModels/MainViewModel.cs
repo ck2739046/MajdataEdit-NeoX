@@ -26,6 +26,7 @@ using MajSimai.Diagnostics;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
@@ -410,6 +411,7 @@ public partial class MainViewModel : ViewModelBase, IAsyncDisposable
     [NotifyPropertyChangedFor(nameof(Artist))]
     [NotifyPropertyChangedFor(nameof(FinalDesigner))]
     [NotifyPropertyChangedFor(nameof(Offset))]
+    [NotifyPropertyChangedFor(nameof(PvOffset))]
     [NotifyPropertyChangedFor(nameof(Level))]
     [NotifyPropertyChangedFor(nameof(Designer))]
     [NotifyPropertyChangedFor(nameof(Fumen))]
@@ -454,8 +456,9 @@ public partial class MainViewModel : ViewModelBase, IAsyncDisposable
                 OnPropertyChanged(nameof(Chart));
                 break;
             case nameof(MaidataFile.Commands):
-                // 其它 command 没有对应的展开属性，界面直接绑 Maidata.Commands，
-                // 这里只需靠方法末尾统一 ParseAsync 重新提交。
+                // command 也是 SimaiRequest 的内容；变更后必须重新推送。
+                _pushedChart = false;
+                OnPropertyChanged(nameof(PvOffset));
                 break;
             case nameof(MaidataFile.IsDirty):
                 OnPropertyChanged(nameof(WindowTitle)); // Title与IsDirty绑定
@@ -529,6 +532,20 @@ public partial class MainViewModel : ViewModelBase, IAsyncDisposable
         get => Maidata?.Offset ?? 0f;
         set => Maidata?.Offset = value;
     }
+
+    /// <summary>PV 相对音频的偏移（秒）；随谱面 command 一起推给播放器。</summary>
+    public float PvOffset
+    {
+        get => Maidata?.PvOffset ?? 0f;
+        set
+        {
+            if (Maidata is null) return;
+            if (Math.Abs(Maidata.PvOffset - value) < 1e-6f) return;
+
+            Maidata.PvOffset = value;
+        }
+    }
+
     public string Level
     {
         get => Maidata?.Levels[SelectedDifficulty] ?? string.Empty;
@@ -1359,8 +1376,13 @@ public partial class MainViewModel : ViewModelBase, IAsyncDisposable
         var designer = string.IsNullOrEmpty(Maidata.Designers[SelectedDifficulty])
             ? Maidata.Designer
             : Maidata.Designers[SelectedDifficulty];
+        var chartContent = Maidata.Fumens[SelectedDifficulty] ?? string.Empty;
+        // 播放器只解析 content 里的 command 行，不读 maidata 头。
+        if (Maidata.PvOffset != 0f)
+            chartContent = $"&pv_offset={Maidata.PvOffset.ToString("R", CultureInfo.InvariantCulture)}\n{chartContent}";
+
         await _player.SimaiAsync(
-            Maidata.Fumens[SelectedDifficulty],
+            chartContent,
             Maidata.Offset,
             Maidata.Title,
             Maidata.Artist,

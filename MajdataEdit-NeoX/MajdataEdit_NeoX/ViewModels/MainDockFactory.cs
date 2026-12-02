@@ -199,6 +199,7 @@ public class MainDockFactory : Factory
         view.Bind(InspectorView.LevelProperty, new Binding(nameof(MainViewModel.Level)));
         view.Bind(InspectorView.DesignerProperty, new Binding(nameof(MainViewModel.Designer)));
         view.Bind(InspectorView.OffsetProperty, new Binding(nameof(MainViewModel.Offset)));
+        view.Bind(InspectorView.PvOffsetProperty, new Binding(nameof(MainViewModel.PvOffset)));
         view.Bind(InspectorView.PlaybackSpeedProperty, new Binding(nameof(MainViewModel.PlaybackSpeed)));
         view.Bind(InspectorView.IsFollowCursorProperty, new Binding(nameof(MainViewModel.IsFollowCursor)));
         view.Bind(InspectorView.TapSpeedTextProperty, new Binding(nameof(MainViewModel.TapSpeedText)));

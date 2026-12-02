@@ -62,6 +62,7 @@
   "Gui_Ok": "确定",
   "Gui_Open": "打开",
   "Gui_PlaybackSpeed": "Speed",
+  "Gui_PvOffset": "PV diff",
   "Gui_Record": "录制模式",
   "Gui_Recover": "恢复",
   "Gui_Reload": "重新加载",
