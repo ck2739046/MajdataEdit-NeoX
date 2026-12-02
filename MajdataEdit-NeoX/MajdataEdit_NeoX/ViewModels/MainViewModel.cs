@@ -49,7 +49,7 @@ public partial class MainViewModel : ViewModelBase, IAsyncDisposable
         _fileDialog = fileDialog;
 
         LoadSettings();
-        LocalizationService.Default.SelectCulture(Language);
+        LocalizationService.Default.SelectCulture(Language.ToCultureName());
 
         _player = new PlayerConnection(Settings.EditSetting.PlayerIps);
         _player.OnConnectedChanged += connected =>
@@ -239,7 +239,7 @@ public partial class MainViewModel : ViewModelBase, IAsyncDisposable
                 _ = _player.SetPlayersAsync(Settings.EditSetting.PlayerIps);
                 break;
             case nameof(MajSetting.EditSetting.Language):
-                LocalizationService.Default.SelectCulture(Language);
+                LocalizationService.Default.SelectCulture(Language.ToCultureName());
                 break;
             case nameof(MajSetting.EditSetting.AutoSaveEnabled):
             case nameof(MajSetting.EditSetting.AutoSaveDebounceSeconds):
@@ -260,7 +260,7 @@ public partial class MainViewModel : ViewModelBase, IAsyncDisposable
 
     // 模板代码，对设置项进行展开和提醒
 
-    public string Language
+    public UiLanguage Language
     {
         get => Settings.EditSetting.Language;
         set

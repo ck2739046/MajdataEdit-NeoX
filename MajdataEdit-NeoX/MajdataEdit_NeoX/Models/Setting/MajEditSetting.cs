@@ -13,7 +13,9 @@ public class MajEditSetting
     [Category(LangKeys.Cat_Edit_BaseSetting)]
     [DisplayName(LangKeys.Set_Language)]
     [Description(LangKeys.Des_Language)]
-    public string Language { get; set; } = "en-US";
+    [SingleSelectionMode(SingleSelectionMode.ToggleButtonGroup)]
+    [SelectableListDisplayMode(SelectableListDisplayMode.Horizontal)]
+    public UiLanguage Language { get; set; } = UiLanguage.English;
 
     [Category(LangKeys.Cat_Edit_BaseSetting)]
     [DisplayName(LangKeys.Set_PlayerIps)]
