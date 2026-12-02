@@ -228,6 +228,18 @@ public partial class FumenEditorView : UserControl, IEditorService
         var hasCtrl = e.KeyModifiers.HasFlag(KeyModifiers.Control);
         var hasShift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
 
+        // AvaloniaEdit 只把 Ctrl+Y 绑给重做，这里补上同样常用的 Ctrl+Shift+Z，
+        if (hasCtrl && hasShift && e.Key == Key.Z)
+        {
+            if (area.Document?.UndoStack is { CanRedo: true } undoStack)
+            {
+                undoStack.Redo();
+                area.Caret.BringCaretToView();
+            }
+            e.Handled = true;
+            return;
+        }
+
         if (e.Key is not (Key.Left or Key.Right or Key.Up or Key.Down))
             return;
 
