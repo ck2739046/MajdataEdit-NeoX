@@ -17,6 +17,8 @@
         <conv:SecondsToTimeConverter x:Key="SecondsToTime" />
         <StreamGeometry x:Key="stop">M320-640v320-320Zm-80 400v-480h480v480H240Zm80-80h320v-320H320v320Z</StreamGeometry>
         <StreamGeometry x:Key="play_pause">M200-312v-336l240 168-240 168Zm320-8v-320h80v320h-80Zm160 0v-320h80v320h-80Z</StreamGeometry>
+        <!-- PathIcon 不能描边加粗；用 Path 同时填充+描边，Canvas 24 方框抵消几何原点偏移以保持居中 -->
+        <StreamGeometry x:Key="reset_to_start">M12,5V1L7,6L12,11V7C15.31,7 18,9.69 18,13C18,16.31 15.31,19 12,19C8.69,19 6,16.31 6,13H4C4,17.42 7.58,21 12,21C16.42,21 20,17.42 20,13C20,8.58 16.42,5 12,5Z</StreamGeometry>
     </UserControl.Resources>
 
     <Grid>
@@ -103,6 +105,17 @@
             <StackPanel Grid.Column="0" Grid.ColumnSpan="2" Grid.Row="9"
                         Orientation="Horizontal" Spacing="5" Margin="0 6 0 0"
                         HorizontalAlignment="Center">
+                <Button Height="50" Width="50" Command="{Binding PauseAndResetToStart}">
+                    <Viewbox Width="19" Height="19" HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <Canvas Width="24" Height="24">
+                            <Path Canvas.Top="1"
+                                  Data="{StaticResource reset_to_start}"
+                                  Fill="{Binding $parent[Button].Foreground}"
+                                  Stroke="{Binding $parent[Button].Foreground}"
+                                  StrokeThickness="1"/>
+                        </Canvas>
+                    </Viewbox>
+                </Button>
                 <Button Height="50" Width="50" Command="{Binding PauseAsync}">
                     <PathIcon Width="13" Data="{StaticResource stop}"/>
                 </Button>
@@ -194,6 +207,17 @@
             <StackPanel Grid.Column="5" Grid.RowSpan="6" Grid.Row="0"
                         Spacing="5" Margin="0 0 0 0"
                         HorizontalAlignment="Center">
+                <Button Height="50" Width="50" Command="{Binding PauseAndResetToStart}">
+                    <Viewbox Width="19" Height="19" HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <Canvas Width="24" Height="24">
+                            <Path Canvas.Top="1"
+                                  Data="{StaticResource reset_to_start}"
+                                  Fill="{Binding $parent[Button].Foreground}"
+                                  Stroke="{Binding $parent[Button].Foreground}"
+                                  StrokeThickness="1"/>
+                        </Canvas>
+                    </Viewbox>
+                </Button>
                 <Button Height="50" Width="50" Command="{Binding PauseAsync}" >
                     <PathIcon Width="13" Data="{StaticResource stop}"/>
                 </Button>

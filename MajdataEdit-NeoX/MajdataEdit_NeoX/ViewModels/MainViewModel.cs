@@ -748,6 +748,7 @@ public partial class MainViewModel : ViewModelBase, IAsyncDisposable
     // 常驻 UI 时钟：非播放状态的 tick 直接跳过，因此不需要启停控制和跨线程取消那套机器。
     private readonly DispatcherTimer _timelineTimer = new() { Interval = TimeSpan.FromMilliseconds(16.666667f) };
     private double? _lastPlayTime; // 供Stop进行回退
+    private bool _resettingToStart;
 
     // 编辑记录（editor.db 的 ChartEditRecords 表）：上次停在哪个难度、播放头在哪
     private readonly ChartEditStore _chartEditStore;
@@ -1414,6 +1415,34 @@ public partial class MainViewModel : ViewModelBase, IAsyncDisposable
                 break;
         }
     }
+
+    /// <summary>播放中先暂停，再把编辑器与播放器的播放头一起拉回开头。</summary>
+    [RelayCommand]
+    public async Task PauseAndResetToStart()
+    {
+        if (Maidata is null || _resettingToStart) return;
+
+        _resettingToStart = true;
+        try
+        {
+            if (!await _player.ConnectAsync()) return;
+
+            if (_viewState is ViewStatus.Playing)
+            {
+                await PauseAsync(true);
+                // 暂停没被接受时不要单方面把时间拉回开头，否则两侧位置对不上。
+                if (_viewState is not ViewStatus.Paused) return;
+            }
+
+            _lastPlayTime = null;
+            await SeekPlayheadTime(0);
+        }
+        finally
+        {
+            _resettingToStart = false;
+        }
+    }
+
     /// <summary>Inspector 的录制模式按键。</summary>
     [RelayCommand]
     public async Task PlayIncludeOp()
