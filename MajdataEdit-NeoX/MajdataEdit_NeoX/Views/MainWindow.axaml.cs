@@ -4,16 +4,12 @@ using Avalonia.Data;
 using Avalonia.Interactivity;
 using Avalonia.PropertyGrid.Services;
 using MajdataEdit_NeoX.Input;
-using MajdataEdit_NeoX.Lang;
 using MajdataEdit_NeoX.Models.Plugin;
 using MajdataEdit_NeoX.Models.Setting;
-using MajdataEdit_NeoX.Types;
 using MajdataEdit_NeoX.ViewModels;
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Linq;
-using System.Threading.Tasks;
 
 namespace MajdataEdit_NeoX.Views;
 
@@ -248,9 +244,6 @@ public partial class MainWindow : Window
                 closingVm.SaveSettings();
             }
 
-            if (DataContext is not null)
-                await AskCloseViewsAsync();
-
             if (DataContext is IAsyncDisposable disposable)
                 await disposable.DisposeAsync();
         }
@@ -263,19 +256,5 @@ public partial class MainWindow : Window
             if (_closeConfirmed)
                 Close();
         }
-    }
-
-    /// <summary>View 还开着就问一句要不要一起关；用户选否就留着。</summary>
-    private static async Task AskCloseViewsAsync()
-    {
-        var views = Process.GetProcessesByName("MajdataViewX");
-        if (views.Length == 0) return;
-
-        var confirmed = await MessageBox.ConfirmAsync(
-            LocalizationService.Default[LangKeys.Msg_AskCloseView],
-            LocalizationService.Default[LangKeys.Gui_Info]);
-        if (!confirmed) return;
-
-        views.FirstOrDefault()?.Kill();
     }
 }

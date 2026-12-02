@@ -64,7 +64,6 @@ public partial class App : Application
     public override void OnFrameworkInitializationCompleted()
     {
         MajEnv.InitializeUserFiles();
-        LaunchViewIfNotRunning();
 
         LocalizationService.Default.AddExtraService(new AssemblyJsonAssetLocalizationService(typeof(App).Assembly));
 
@@ -120,36 +119,6 @@ public partial class App : Application
         foreach (Avalonia.Controls.Window window in e.NewItems)
         {
             InputManager.Instance.Attach(window);
-        }
-    }
-
-    public static void LaunchViewIfNotRunning()
-    {
-        var path = OperatingSystem.IsWindows()
-            ? MajEnv.GetBasePath("MajdataViewX.exe")
-            : MajEnv.GetBasePath("MajdataViewX");
-        if (!File.Exists(path))
-        {
-            Debug.WriteLine($"[ViewLauncherService] {path} not found");
-            return;
-        }
-
-        if (Process.GetProcessesByName("MajdataViewX").Length > 0)
-            return;
-
-        try
-        {
-            var psi = new ProcessStartInfo
-            {
-                FileName = path,
-                UseShellExecute = false,
-                WorkingDirectory = Path.GetDirectoryName(path) ?? Environment.CurrentDirectory,
-            };
-            Process.Start(psi);
-        }
-        catch (Exception ex)
-        {
-            Debug.WriteLine($"[ViewLauncherService] Failed to launch MajdataViewX: {ex.Message}");
         }
     }
 }
