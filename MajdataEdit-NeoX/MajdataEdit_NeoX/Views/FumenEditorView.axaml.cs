@@ -3,10 +3,12 @@ using Avalonia.Controls;
 using Avalonia.Data;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Media;
 using AvaloniaEdit;
 using AvaloniaEdit.CodeCompletion;
 using AvaloniaEdit.Document;
 using AvaloniaEdit.Editing;
+using AvaloniaEdit.Rendering;
 using AvaloniaEdit.TextMate;
 using MajdataEdit_NeoX.Base;
 using MajdataEdit_NeoX.Managers.TextMarkers;
@@ -42,9 +44,21 @@ public partial class FumenEditorView : UserControl, IEditorService
 
         // 诊断下划线：marker 服务跟文档绑定，外部换 Fumen 时随新文档重建
         AttachMarkerManager(Editor.Document);
-        Editor.TextArea.TextView.ScrollOffsetChanged += (_, _) => CloseMarkerToolTip();
+        SetupLineNumberToolTip();
+        Editor.TextArea.TextView.ScrollOffsetChanged += (_, _) =>
+        {
+            CloseMarkerToolTip();
+            CloseLineNumberToolTip();
+        };
         Editor.TextArea.PointerMoved += TextArea_PointerMoved;
         Editor.TextArea.PointerExited += (_, _) => CloseMarkerToolTip();
+    }
+
+    // 移出可视树先收 tooltip；_lineNumberHover 不 Dispose——Dock 里视图可能摘下再挂回，Dispose 后就不响应了
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnDetachedFromVisualTree(e);
+        CloseLineNumberToolTip();
     }
 
 
@@ -69,6 +83,7 @@ public partial class FumenEditorView : UserControl, IEditorService
         else if (change.Property == FumenProperty)
         {
             if (_pushing) return;
+            CloseLineNumberToolTip();
             // 外部换了谱面：整个文档重建，别让编辑器原地改文本
             _doc?.TextChanged -= OnDocChanged;
             _doc = new TextDocument(Fumen ?? string.Empty);
@@ -82,6 +97,8 @@ public partial class FumenEditorView : UserControl, IEditorService
     // 编辑器内改了：写回 Fumen
     private void OnDocChanged(object? s, EventArgs e)
     {
+        // 文本变了行首的小节号就变了，旧 tooltip 不能留着
+        CloseLineNumberToolTip();
         _pushing = true;
         try
         {
@@ -117,6 +134,9 @@ public partial class FumenEditorView : UserControl, IEditorService
 
     private TextMarkerManager _markerManager = null!;
     private ITextMarker? _tooltipMarker;
+
+    private LineNumberMargin? _lineNumberMargin;
+    private PointerHoverLogic? _lineNumberHover;
 
 
 
@@ -176,7 +196,15 @@ public partial class FumenEditorView : UserControl, IEditorService
     private void TextArea_PointerMoved(object? sender, PointerEventArgs e)
     {
         var textView = Editor.TextArea.TextView;
-        var marker = HitTestMarker(e.GetPosition(textView));
+        var pos = e.GetPosition(textView);
+        // x < 0 是行号槽，那里归小节号 tooltip 管；先关掉诊断 tooltip，别让两个 tooltip 叠在一起
+        if (pos.X < 0)
+        {
+            CloseMarkerToolTip();
+            return;
+        }
+
+        var marker = HitTestMarker(pos);
         if (ReferenceEquals(marker, _tooltipMarker))
             return;
 
@@ -205,6 +233,56 @@ public partial class FumenEditorView : UserControl, IEditorService
     {
         ToolTip.SetIsOpen(Editor.TextArea.TextView, false);
         _tooltipMarker = null;
+    }
+
+
+    // 行号槽 tooltip：显示悬停那行行首在第几小节（如 12、12 + 1/2，neo 那边叫“拍号”），随行变化；
+    // 自动 tooltip 服务会拿旧内容提前弹，所以用 PointerHoverLogic 手动开
+    private void SetupLineNumberToolTip()
+    {
+        _lineNumberMargin = Editor.TextArea.LeftMargins.OfType<LineNumberMargin>().FirstOrDefault();
+        if (_lineNumberMargin is null)
+            return;
+
+        ToolTip.SetServiceEnabled(_lineNumberMargin, false);
+        _lineNumberHover = new PointerHoverLogic(_lineNumberMargin);
+        _lineNumberHover.PointerHover += LineNumber_PointerHover;
+        _lineNumberHover.PointerHoverStopped += (_, _) => CloseLineNumberToolTip();
+    }
+
+    // 行号槽里的指针按 TextView 坐标算（库内行号点击也是这么换算），加上滚动偏移才是文档坐标；
+    // 折行的续行取的是该段首个文档行，续行没有行号但小节号仍指到同一行行首
+    private void LineNumber_PointerHover(object? sender, PointerEventArgs e)
+    {
+        if (_lineNumberMargin is null)
+            return;
+
+        var textView = Editor.TextArea.TextView;
+        var visualTop = e.GetPosition(textView).Y + textView.VerticalOffset;
+        if (textView.GetVisualLineFromVisualTop(visualTop) is not { } visualLine)
+        {
+            CloseLineNumberToolTip();
+            return;
+        }
+
+        var measure = MeasureLocator.ComputeMeasureAtOffset(
+            Editor.Document.Text, visualLine.FirstDocumentLine.Offset);
+        // 每次换新控件：复用同一个 TextBlock 时 Popup 会沿用上次的测量宽度，长内容尾部被裁
+        ToolTip.SetTip(_lineNumberMargin, new TextBlock
+        {
+            Text = measure.ToMeasureString(),
+            TextWrapping = TextWrapping.NoWrap,
+        });
+        ToolTip.SetPlacement(_lineNumberMargin, PlacementMode.Pointer);
+        ToolTip.SetHorizontalOffset(_lineNumberMargin, 0);
+        ToolTip.SetVerticalOffset(_lineNumberMargin, 16);
+        ToolTip.SetIsOpen(_lineNumberMargin, true);
+    }
+
+    private void CloseLineNumberToolTip()
+    {
+        if (_lineNumberMargin is not null)
+            ToolTip.SetIsOpen(_lineNumberMargin, false);
     }
 
 
