@@ -21,10 +21,8 @@ public class MajSetting
     [ExpandableObjectDisplayMode(IsCategoryBuiltinOrder = NullableBooleanType.Yes)]
     public MajViewSetting ViewSetting { get; set; } = new();
 
-    [Category(LangKeys.Cat_VolumeSetting)]
-    [DisplayName("\0")]
-    [TypeConverter(typeof(ExpandableObjectConverter))]
-    [ExpandableObjectDisplayMode(IsCategoryBuiltinOrder = NullableBooleanType.Yes)]
+    // 音量设置已挪到独立窗口（顶栏「设置 → 音量设置」），设置页不再显示。
+    [Browsable(false)]
     public MajVolumeSetting VolumeSetting { get; set; } = new();
 
     [Browsable(false)]

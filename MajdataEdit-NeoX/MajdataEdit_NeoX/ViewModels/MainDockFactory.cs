@@ -8,6 +8,7 @@ using Dock.Model.Core;
 using Dock.Model.Mvvm;
 using Dock.Model.Mvvm.Controls;
 using MajdataEdit_NeoX.Controls;
+using MajdataEdit_NeoX.Models.Setting;
 using MajdataEdit_NeoX.Views;
 using System;
 using System.Linq;
@@ -60,6 +61,17 @@ public class SettingsTool : Tool
     {
         Id = "Settings";
         Title = "Settings";
+        CanClose = true;
+        CanDrag = true;
+    }
+}
+
+public class VolumeSettingsTool : Tool
+{
+    public VolumeSettingsTool()
+    {
+        Id = "VolumeSettings";
+        Title = "Volume Settings";
         CanClose = true;
         CanDrag = true;
     }
@@ -155,6 +167,7 @@ public class MainDockFactory : Factory
         app.DataTemplates.Add(new FuncDataTemplate<EditorTool>((tool, _) => CreateEditorView(tool)));
         app.DataTemplates.Add(new FuncDataTemplate<ChartInfoTool>((tool, _) => CreateChartInfoView(tool)));
         app.DataTemplates.Add(new FuncDataTemplate<SettingsTool>((tool, _) => CreateSettingsView(tool)));
+        app.DataTemplates.Add(new FuncDataTemplate<VolumeSettingsTool>((tool, _) => CreateVolumeSettingsView(tool)));
         app.DataTemplates.Add(new FuncDataTemplate<RecoverTool>((tool, _) => CreateRecoverView(tool)));
         // not binding to mainvm
         app.DataTemplates.Add(new FuncDataTemplate<ShortcutTool>((tool, _) => new ShortcutView()));
@@ -257,6 +270,18 @@ public class MainDockFactory : Factory
         return view;
     }
 
+    private static VolumeSettingsView CreateVolumeSettingsView(VolumeSettingsTool tool)
+    {
+        var view = new VolumeSettingsView();
+        BindToolContext(view, tool);
+
+        view.Bind(VolumeSettingsView.VolumeSettingProperty,
+            new Binding($"{nameof(MainViewModel.Settings)}.{nameof(MajSetting.VolumeSetting)}"));
+        view.Bind(VolumeSettingsView.SettingsChangedProperty, new Binding(nameof(MainViewModel.NotifySettingsChangedCommand)));
+
+        return view;
+    }
+
     private static RecoverView CreateRecoverView(RecoverTool tool)
     {
         var view = new RecoverView();
@@ -287,6 +312,7 @@ public class MainDockFactory : Factory
         InspectorTool => (200, 600),
         ShortcutTool => (250, 500),
         AboutTool => (250, 400),
+        VolumeSettingsTool => (500, 620),
         RecoverTool => (600, 500),
         BpmTapTool => (200, 220),
         ErrorListTool => (550, 260),

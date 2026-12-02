@@ -1,0 +1,20 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:pg="clr-namespace:Avalonia.PropertyGrid.Controls;assembly=Avalonia.PropertyGrid"
+             mc:Ignorable="d" d:DesignWidth="500" d:DesignHeight="620"
+             x:Class="MajdataEdit_NeoX.Views.VolumeSettingsView"
+             x:Name="Root">
+
+    <pg:PropertyGrid Margin="8"
+                     DataContext="{Binding #Root.VolumeSetting}"
+                     CommandExecuted="PropertyGrid_CommandExecuted"
+                     CustomNameBlock="PropertyGrid_CustomNameBlock"
+                     IsAutoNameWidth="True"
+                     IsHeaderVisible="False"
+                     IsQuickFilterVisible="False"
+                     IsTitleVisible="False"
+                     IsCategoryVisible="False"/>
+
+</UserControl>

@@ -920,6 +920,11 @@ public partial class MainViewModel : ViewModelBase, IAsyncDisposable
         Factory.FloatOrActivateTool<SettingsTool>();
     }
     [RelayCommand]
+    public void OpenVolumeSettings()
+    {
+        Factory.FloatOrActivateTool<VolumeSettingsTool>();
+    }
+    [RelayCommand]
     public void OpenRecover()
     {
         Factory.FloatOrActivateTool<RecoverTool>();
