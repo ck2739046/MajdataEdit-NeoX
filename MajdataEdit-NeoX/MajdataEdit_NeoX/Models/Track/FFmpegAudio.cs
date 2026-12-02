@@ -20,7 +20,7 @@ internal static unsafe partial class FFmpegAudio
 
     static FFmpegAudio()
     {
-        // 桌面端库随同目录部署的 MajdataViewX 分发（见 MajEnv.FFmpegLibraryPath），必须在任何 ffmpeg 调用之前指定根路径
+        // 桌面端库在并列的 MajdataView 目录里随 View 分发（见 MajEnv.FFmpegLibraryPath），必须在任何 ffmpeg 调用之前指定根路径
         ffmpeg.RootPath = MajEnv.FFmpegLibraryPath;
 
         // 移动端的库在包体里：Android 的 .so 不带 ABI 版本号，iOS 是静态库链进主程序，

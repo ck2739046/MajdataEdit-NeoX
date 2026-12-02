@@ -90,8 +90,14 @@ public static partial class MajEnv
     public static string LuaPluginsPath => GetDataPath("Plugins");
 
     /// <summary>
+    /// 并列部署的播放器目录：发行版里 MajdataEdit 与 MajdataView 是同级文件夹。
+    /// </summary>
+    public static string ViewBasePath =>
+        Path.GetFullPath(Path.Combine(MajBase, "..", "MajdataView"));
+
+    /// <summary>
     /// ffmpeg 原生库位置（波形解码用，见 Models/Track/FFmpegAudio.cs）。
-    /// 桌面端与 MajdataViewX 一起打包，直接引用随 View 分发的库（Plugins/x86_64）；
+    /// 桌面端从并列的 MajdataView 目录里取随 View 分发的库（Plugins/x86_64）；
     /// 移动端和 Browser 上库是打进包体的，交给 dlopen 的搜索路径，返回空串。
     /// </summary>
     public static string FFmpegLibraryPath
@@ -101,10 +107,9 @@ public static partial class MajEnv
             if (OperatingSystem.IsAndroid() || OperatingSystem.IsIOS() || OperatingSystem.IsBrowser())
                 return string.Empty;
 
-            // 与 LaunchViewIfNotRunning 一致：桌面端 MajdataViewX 与编辑器同目录部署
             return OperatingSystem.IsMacOS()
-                ? GetBasePath(Path.Combine("MajdataViewX.app", "Contents", "Plugins", "x86_64"))
-                : GetBasePath(Path.Combine("MajdataViewX_Data", "Plugins", "x86_64"));
+                ? Path.Combine(ViewBasePath, "MajdataViewX.app", "Contents", "Plugins", "x86_64")
+                : Path.Combine(ViewBasePath, "MajdataViewX_Data", "Plugins", "x86_64");
         }
     }
 
