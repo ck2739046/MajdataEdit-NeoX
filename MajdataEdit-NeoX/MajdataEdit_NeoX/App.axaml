@@ -4,8 +4,8 @@
 			 xmlns:local="using:MajdataEdit_NeoX"
 
 			 x:Class="MajdataEdit_NeoX.App"
-			 RequestedThemeVariant="Default">
-	<!-- "Default" ThemeVariant follows system theme variant. "Dark" or "Light" are other available options. -->
+			 RequestedThemeVariant="Dark">
+	<!-- 固定暗色：编辑器语法色、自绘背景图和玻璃面板都按暗色调校，浅色系统主题下对比度不足 -->
 
 	<Application.DataTemplates>
 		<local:ViewLocator />
