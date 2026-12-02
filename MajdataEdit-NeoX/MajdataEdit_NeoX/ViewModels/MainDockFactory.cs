@@ -201,6 +201,8 @@ public class MainDockFactory : Factory
         view.Bind(InspectorView.OffsetProperty, new Binding(nameof(MainViewModel.Offset)));
         view.Bind(InspectorView.PlaybackSpeedProperty, new Binding(nameof(MainViewModel.PlaybackSpeed)));
         view.Bind(InspectorView.IsFollowCursorProperty, new Binding(nameof(MainViewModel.IsFollowCursor)));
+        view.Bind(InspectorView.TapSpeedTextProperty, new Binding(nameof(MainViewModel.TapSpeedText)));
+        view.Bind(InspectorView.TouchSpeedTextProperty, new Binding(nameof(MainViewModel.TouchSpeedText)));
 
         return view;
     }

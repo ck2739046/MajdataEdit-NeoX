@@ -21,10 +21,12 @@
         <StreamGeometry x:Key="reset_to_start">M12,5V1L7,6L12,11V7C15.31,7 18,9.69 18,13C18,16.31 15.31,19 12,19C8.69,19 6,16.31 6,13H4C4,17.42 7.58,21 12,21C16.42,21 20,17.42 20,13C20,8.58 16.42,5 12,5Z</StreamGeometry>
     </UserControl.Resources>
 
-    <Grid>
+    <Grid RowDefinitions="*,Auto">
 
-        <Grid IsVisible="{Binding !#Root.IsWide}"
-              ColumnDefinitions="2.2*,3*"
+        <ScrollViewer Grid.Row="0" IsVisible="{Binding !#Root.IsWide}"
+                      HorizontalScrollBarVisibility="Disabled"
+                      VerticalScrollBarVisibility="Auto">
+        <Grid ColumnDefinitions="2.2*,3*"
               RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto">
 
             <Label Grid.Column="0" Grid.Row="0" Grid.ColumnSpan="2"
@@ -71,18 +73,20 @@
                    Grid.Column="0" Grid.Row="5" Margin="5 0 5 3"
                    FontSize="12" Content="{ll:Localize Gui_Offset}"/>
             <NumericUpDown Grid.Column="1" Grid.Row="5" Margin="5 0 5 3"
+                           x:Name="OffsetBox"
                            Value="{Binding #Root.Offset}"
-                           Increment="0.01"
-                           FormatString="0.##"
+                           Increment="0.005"
+                           FormatString="0.###"
                            ShowButtonSpinner="False"/>
 
             <Label VerticalAlignment="Center" HorizontalAlignment="Center"
                    Grid.Column="0" Grid.Row="6" Margin="4 0 5 3"
                    FontSize="12" Content="{ll:Localize Gui_PlaybackSpeed}"/>
             <NumericUpDown Grid.Column="1" Grid.Row="6" Margin="5 0 5 3"
+                           x:Name="SpeedBox"
                            Value="{Binding #Root.PlaybackSpeed}"
                            Minimum="0.1" Increment="0.1"
-                           FormatString="0.##"
+                           FormatString="P0"
                            ShowButtonSpinner="False"/>
 
 
@@ -103,27 +107,21 @@
                     Content="{ll:Localize Gui_Record}" Command="{Binding PlayIncludeOp}" />
 
             <StackPanel Grid.Column="0" Grid.ColumnSpan="2" Grid.Row="9"
-                        Orientation="Horizontal" Spacing="5" Margin="0 6 0 0"
+                        Orientation="Vertical" Spacing="1" Margin="0 6 0 0"
                         HorizontalAlignment="Center">
-                <Button Height="50" Width="50" Command="{Binding PauseAndResetToStart}">
-                    <Viewbox Width="19" Height="19" HorizontalAlignment="Center" VerticalAlignment="Center">
-                        <Canvas Width="24" Height="24">
-                            <Path Canvas.Top="1"
-                                  Data="{StaticResource reset_to_start}"
-                                  Fill="{Binding $parent[Button].Foreground}"
-                                  Stroke="{Binding $parent[Button].Foreground}"
-                                  StrokeThickness="1"/>
-                        </Canvas>
-                    </Viewbox>
-                </Button>
-                <Button Height="50" Width="50" Command="{Binding PauseAsync}">
-                    <PathIcon Width="13" Data="{StaticResource stop}"/>
-                </Button>
-                <Button Height="50" Width="50" Command="{Binding PlayPause}">
-                    <PathIcon Data="{StaticResource play_pause}"/>
-                </Button>
+                <TextBlock FontSize="12" HorizontalAlignment="Center" Cursor="Hand"
+                           ToolTip.Tip="{ll:Localize Gui_AdjustSpeedByWheel}" ToolTip.ShowDelay="500"
+                           PointerPressed="SpeedText_PointerPressed"
+                           PointerWheelChanged="TapSpeed_PointerWheelChanged"
+                           Text="{Binding #Root.TapSpeedText}" />
+                <TextBlock FontSize="12" HorizontalAlignment="Center" Cursor="Hand"
+                           ToolTip.Tip="{ll:Localize Gui_AdjustSpeedByWheel}" ToolTip.ShowDelay="500"
+                           PointerPressed="SpeedText_PointerPressed"
+                           PointerWheelChanged="TouchSpeed_PointerWheelChanged"
+                           Text="{Binding #Root.TouchSpeedText}" />
             </StackPanel>
         </Grid>
+        </ScrollViewer>
 
         <Grid IsVisible="{Binding #Root.IsWide}"
               VerticalAlignment="Center" HorizontalAlignment="Center"
@@ -180,18 +178,20 @@
                    Grid.Column="3" Grid.Row="0" Margin="5 0 5 3"
                    FontSize="12" Content="{ll:Localize Gui_Offset}"/>
             <NumericUpDown Grid.Column="4" Grid.Row="0" Margin="5 0 5 3"
+                           x:Name="OffsetBoxWide"
                            Value="{Binding #Root.Offset}"
-                           Increment="0.01"
-                           FormatString="0.##"
+                           Increment="0.005"
+                           FormatString="0.###"
                            ShowButtonSpinner="False"/>
 
             <Label VerticalAlignment="Center" HorizontalAlignment="Center"
                    Grid.Column="3" Grid.Row="1" Margin="4 0 5 3"
                    FontSize="12" Content="{ll:Localize Gui_PlaybackSpeed}"/>
             <NumericUpDown Grid.Column="4" Grid.Row="1" Margin="5 0 5 3"
+                           x:Name="SpeedBoxWide"
                            Value="{Binding #Root.PlaybackSpeed}"
                            Minimum="0.1" Increment="0.1"
-                           FormatString="0.##"
+                           FormatString="P0"
                            ShowButtonSpinner="False"/>
 
 
@@ -200,31 +200,49 @@
                 <CheckBox IsChecked="{Binding #Root.IsFollowCursor}" Margin="15 4 0 0" HorizontalAlignment="Center"/>
                 <TextBlock FontSize="8" Margin="5 -7 0 0" HorizontalAlignment="Center" Text="{ll:Localize Gui_FollowCursor}" />
             </StackPanel>
-            <Button Grid.Column="4" Grid.Row="2" Grid.RowSpan="4" Margin="4 0 4 0" FontSize="12"
+            <Button Grid.Column="4" Grid.Row="2" Margin="4 0 4 0" FontSize="12"
                     VerticalAlignment="Center" HorizontalAlignment="Center"
                     Content="{ll:Localize Gui_Record}" Command="{Binding PlayIncludeOp}" />
 
-            <StackPanel Grid.Column="5" Grid.RowSpan="6" Grid.Row="0"
-                        Spacing="5" Margin="0 0 0 0"
-                        HorizontalAlignment="Center">
-                <Button Height="50" Width="50" Command="{Binding PauseAndResetToStart}">
-                    <Viewbox Width="19" Height="19" HorizontalAlignment="Center" VerticalAlignment="Center">
-                        <Canvas Width="24" Height="24">
-                            <Path Canvas.Top="1"
-                                  Data="{StaticResource reset_to_start}"
-                                  Fill="{Binding $parent[Button].Foreground}"
-                                  Stroke="{Binding $parent[Button].Foreground}"
-                                  StrokeThickness="1"/>
-                        </Canvas>
-                    </Viewbox>
-                </Button>
-                <Button Height="50" Width="50" Command="{Binding PauseAsync}" >
-                    <PathIcon Width="13" Data="{StaticResource stop}"/>
-                </Button>
-                <Button Height="50" Width="50" Command="{Binding PlayPause}">
-                    <PathIcon Data="{StaticResource play_pause}"/>
-                </Button>
+            <StackPanel Grid.Column="4" Grid.Row="3" Margin="4 0 4 0"
+                        Orientation="Vertical" Spacing="1" HorizontalAlignment="Center">
+                <TextBlock FontSize="12" HorizontalAlignment="Center" Cursor="Hand"
+                           ToolTip.Tip="{ll:Localize Gui_AdjustSpeedByWheel}" ToolTip.ShowDelay="500"
+                           PointerPressed="SpeedText_PointerPressed"
+                           PointerWheelChanged="TapSpeed_PointerWheelChanged"
+                           Text="{Binding #Root.TapSpeedText}" />
+                <TextBlock FontSize="12" HorizontalAlignment="Center" Cursor="Hand"
+                           ToolTip.Tip="{ll:Localize Gui_AdjustSpeedByWheel}" ToolTip.ShowDelay="500"
+                           PointerPressed="SpeedText_PointerPressed"
+                           PointerWheelChanged="TouchSpeed_PointerWheelChanged"
+                           Text="{Binding #Root.TouchSpeedText}" />
             </StackPanel>
+        </Grid>
+
+        <Grid Grid.Row="1" ColumnDefinitions="*,*,*" ColumnSpacing="4" Margin="4,6,4,6">
+            <Button Grid.Column="0" Height="50"
+                    HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                    Command="{Binding PauseAndResetToStart}">
+                <Viewbox Width="19" Height="19" HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <Canvas Width="24" Height="24">
+                        <Path Canvas.Top="1"
+                              Data="{StaticResource reset_to_start}"
+                              Fill="{Binding $parent[Button].Foreground}"
+                              Stroke="{Binding $parent[Button].Foreground}"
+                              StrokeThickness="1"/>
+                    </Canvas>
+                </Viewbox>
+            </Button>
+            <Button Grid.Column="1" Height="50"
+                    HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                    Command="{Binding PauseAsync}">
+                <PathIcon Width="13" Data="{StaticResource stop}"/>
+            </Button>
+            <Button Grid.Column="2" Height="50"
+                    HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                    Command="{Binding PlayPause}">
+                <PathIcon Data="{StaticResource play_pause}"/>
+            </Button>
         </Grid>
 
     </Grid>

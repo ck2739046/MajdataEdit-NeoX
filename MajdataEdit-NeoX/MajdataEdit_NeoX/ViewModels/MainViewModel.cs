@@ -240,6 +240,8 @@ public partial class MainViewModel : ViewModelBase, IAsyncDisposable
                 break;
             case nameof(MajSetting.EditSetting.Language):
                 LocalizationService.Default.SelectCulture(Language.ToCultureName());
+                OnPropertyChanged(nameof(TapSpeedText));
+                OnPropertyChanged(nameof(TouchSpeedText));
                 break;
             case nameof(MajSetting.EditSetting.AutoSaveEnabled):
             case nameof(MajSetting.EditSetting.AutoSaveDebounceSeconds):
@@ -253,6 +255,11 @@ public partial class MainViewModel : ViewModelBase, IAsyncDisposable
             _pushedSetting = false;
             _ = EnsurePlayableAsync();
         }
+
+        if (settingName is nameof(MajViewSetting.TapSpeed))
+            OnPropertyChanged(nameof(TapSpeedText));
+        else if (settingName is nameof(MajViewSetting.TouchSpeed))
+            OnPropertyChanged(nameof(TouchSpeedText));
 
         OnPropertyChanged(settingName);
         SaveSettings();
@@ -384,6 +391,13 @@ public partial class MainViewModel : ViewModelBase, IAsyncDisposable
             OnPropertyChanged(nameof(BackgroundStretch));
         }
     }
+
+    // Inspector 里显示的流速文本：标签随语言走，数值固定两位小数。
+    public string TapSpeedText =>
+        $"{LocalizationService.Default[LangKeys.Gui_TapSpeed]}{Settings.ViewSetting.TapSpeed:0.00}";
+
+    public string TouchSpeedText =>
+        $"{LocalizationService.Default[LangKeys.Gui_TouchSpeed]}{Settings.ViewSetting.TouchSpeed:0.00}";
 
     #endregion
 
@@ -1033,6 +1047,23 @@ public partial class MainViewModel : ViewModelBase, IAsyncDisposable
     {
         var speed = MathF.Round((PlaybackSpeed + delta) * 10f) / 10f;
         PlaybackSpeed = Math.Clamp(speed, 0.1f, 4f);
+    }
+
+    /// <summary>Inspector 的流速文本用滚轮微调：±0.25/格，范围 0-20，与 Neo 一致。</summary>
+    public void AdjustTapSpeed(int direction) => AdjustSpeed(direction, tap: true);
+    public void AdjustTouchSpeed(int direction) => AdjustSpeed(direction, tap: false);
+    private void AdjustSpeed(int direction, bool tap)
+    {
+        var delta = Math.Sign(direction) * 0.25f;
+        if (delta == 0f) return;
+
+        if (tap)
+            Settings.ViewSetting.TapSpeed = Math.Clamp(Settings.ViewSetting.TapSpeed + delta, 0f, 20f);
+        else
+            Settings.ViewSetting.TouchSpeed = Math.Clamp(Settings.ViewSetting.TouchSpeed + delta, 0f, 20f);
+
+        // 复用 PropertyGrid 的变更入口：保存 + 标脏 + 推送给播放器。
+        NotifySettingsChanged(tap ? nameof(MajViewSetting.TapSpeed) : nameof(MajViewSetting.TouchSpeed));
     }
 
 
