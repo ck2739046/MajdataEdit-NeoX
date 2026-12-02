@@ -55,8 +55,13 @@ public partial class MajViewSetting
 
     [Category(LangKeys.Cat_View_PlayBackSetting)]
     [DisplayName(LangKeys.Set_UIType)]
+    [Browsable(false)] // 皮肤切换暂不开放：设置页隐藏该项，旧配置里存的 TrgUI 也一律按 Legacy 处理
     [JsonPropertyName("uiType")]
-    public UIType UIType { get; set; } = UIType.Legacy;
+    public UIType UIType
+    {
+        get => UIType.Legacy;
+        set { }
+    }
 
     [Category(LangKeys.Cat_View_PlayBackSetting)]
     [DisplayName(LangKeys.Set_GlobalAudioOffset)]
