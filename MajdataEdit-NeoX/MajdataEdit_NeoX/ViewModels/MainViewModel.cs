@@ -1413,6 +1413,10 @@ public partial class MainViewModel : ViewModelBase, IAsyncDisposable
             _lastPlayTime = null;
         }
         _playheadSync.TryWrite(PlayheadTime);
+
+        // 播放中的谱面变更会被 ParseAsync 跳过；暂停后立刻补发，避免拖到下一次 Play。
+        if (!_pushedChart)
+            await ParseAsync();
     }
 
 
