@@ -23,13 +23,13 @@ public partial class MajViewSetting
     [Category(LangKeys.Cat_View_PlayBackSetting)]
     [DisplayName(LangKeys.Set_SmoothSlideAnime)]
     [JsonPropertyName("smoothSlideAnime")]
-    public bool SmoothSlideAnime { get; set; } = true;
+    public bool SmoothSlideAnime { get; set; } = false;
 
     [Category(LangKeys.Cat_View_PlayBackSetting)]
     [DisplayName(LangKeys.Set_BackgroundDim)]
     [Range(0, 1)]
     [JsonPropertyName("backgroundDim")]
-    public float BackgroundDim { get; set; } = 0.7f;
+    public float BackgroundDim { get; set; } = 0.3f;
 
     [Category(LangKeys.Cat_View_PlayBackSetting)]
     [DisplayName(LangKeys.Set_BackgroundOutsideDim)]

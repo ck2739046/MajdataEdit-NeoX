@@ -23,7 +23,7 @@ public class MajEditSetting
 
     [Category(LangKeys.Cat_Edit_BaseSetting)]
     [DisplayName(LangKeys.Set_AutoCheckUpdatesOnStartup)]
-    public bool AutoCheckUpdatesOnStartup { get; set; } = true;
+    public bool AutoCheckUpdatesOnStartup { get; set; } = false;
 
 
     [Category(LangKeys.Cat_Edit_AutoSave)]
@@ -45,7 +45,7 @@ public class MajEditSetting
 
     [Category(LangKeys.Cat_Edit_AppearanceSetting)]
     [DisplayName(LangKeys.Set_WaveAnimated)]
-    public bool WaveAnimated { get; set; } = true;
+    public bool WaveAnimated { get; set; } = false;
 
     [Category(LangKeys.Cat_Edit_AppearanceSetting)]
     [DisplayName(LangKeys.Set_AutoFocusView)]
@@ -65,7 +65,7 @@ public class MajEditSetting
     [Category(LangKeys.Cat_Edit_EditorBackgroundSetting)]
     [DisplayName(LangKeys.Set_EditorBackgroundImagePath)]
     [PathBrowsable(Filters = "Image Files|*.png;*.jpg;*.jpeg;*.bmp;*.gif|All Files|*.*")]
-    public string BackgroundImagePath { get; set; } = "xxlb.png";
+    public string BackgroundImagePath { get; set; } = string.Empty;
 
     [Category(LangKeys.Cat_Edit_EditorBackgroundSetting)]
     [DisplayName(LangKeys.Set_EditorBackgroundImageOpacity)]
