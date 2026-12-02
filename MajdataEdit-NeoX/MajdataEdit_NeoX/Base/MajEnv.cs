@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Reflection;
 using System.Runtime.InteropServices;
+using System.Text.Json;
 using Velopack.Locators;
 
 namespace MajdataEdit_NeoX.Base;
@@ -87,6 +88,10 @@ public static partial class MajEnv
     public static string CrashFile => GetDataPath("crash.log");
     public static string DatabaseFile => GetDataPath("editor.db");
     public static string GrammarFile => GetDataPath("simai.tmLanguage.json");
+
+    // 与 simai.tmLanguage.json 的 version 保持一致，改语法时一起加
+    private const int GrammarFileVersion = 2;
+
     public static string LuaPluginsPath => GetDataPath("Plugins");
 
     /// <summary>
@@ -123,6 +128,7 @@ public static partial class MajEnv
 
         CopyDefaultFile("completions.json", CompletionFile);
         CopyDefaultFile("simai.tmLanguage.json", GrammarFile);
+        UpgradeGrammarFile();
         CopyDefaultFile("xxlb.png", DefaultBackgroundImageFile);
         CopyDefaultFile("Plugins/Mirror.lua", Path.Combine(LuaPluginsPath, "Mirror.lua"));
         CopyDefaultFile("Plugins/Subdivide.lua", Path.Combine(LuaPluginsPath, "Subdivide.lua"));
@@ -149,6 +155,36 @@ public static partial class MajEnv
 
 
 
+
+    // grammar 只在文件缺失时复制，旧版用户会一直用没有 modifier scope 的 v1；
+    // 按 version 备份后覆盖，用户自己改高版本号则不覆盖。
+    private static void UpgradeGrammarFile()
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(File.ReadAllText(GrammarFile));
+            var version = document.RootElement.TryGetProperty("version", out var value) && value.TryGetInt32(out var parsed)
+                ? parsed
+                : 1;
+            if (version >= GrammarFileVersion) return;
+
+            var backup = $"{GrammarFile}.v{version}.bak";
+            if (!File.Exists(backup))
+                File.Copy(GrammarFile, backup);
+
+            using var source = typeof(MajEnv).Assembly.GetManifestResourceStream(
+                "MajdataEdit_NeoX.simai.tmLanguage.json");
+            if (source is null) return;
+
+            using var target = File.Create(GrammarFile);
+            source.CopyTo(target);
+        }
+        catch (Exception ex)
+        {
+            // 升级失败不能影响启动，旧 grammar 仍能高亮，只是少了修饰符拆分
+            Debug.WriteLine($"[MajEnv] grammar upgrade: {ex.Message}");
+        }
+    }
 
     public static void ActivateProcessWindow(Process? process)
     {

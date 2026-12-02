@@ -11,6 +11,7 @@ using AvaloniaEdit.Editing;
 using AvaloniaEdit.Rendering;
 using AvaloniaEdit.TextMate;
 using MajdataEdit_NeoX.Base;
+using MajdataEdit_NeoX.Managers.Syntax;
 using MajdataEdit_NeoX.Managers.TextMarkers;
 using MajdataEdit_NeoX.Models.Fumen;
 using MajdataEdit_NeoX.Services;
@@ -34,6 +35,7 @@ public partial class FumenEditorView : UserControl, IEditorService
 
         var install = TextMate.InstallTextMate(Editor, new RegistryOptions(ThemeName.DarkPlus));
         install.SetGrammarFile(MajEnv.GrammarFile);
+        install.SetTheme(SimaiHighlightTheme.Create());
 
         Editor.TextArea.TextEntered += TextArea_TextEntered;
         Editor.TextArea.AddHandler(KeyDownEvent, TextArea_PreviewKeyDown, RoutingStrategies.Tunnel);
