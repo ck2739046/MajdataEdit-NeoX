@@ -38,7 +38,12 @@
 	</Application.Resources>
 
 	<Application.Styles>
-		<FluentTheme />
+		<FluentTheme>
+			<!-- 暗色最底层背景默认纯黑，抬到 #1e1e1e，接近常见编辑器底色。 -->
+			<FluentTheme.Palettes>
+				<ColorPaletteResources x:Key="Dark" RegionColor="#1e1e1e" />
+			</FluentTheme.Palettes>
+		</FluentTheme>
 		<StyleInclude Source="avares://AvaloniaEdit/Themes/Fluent/AvaloniaEdit.xaml" />
 		<DockFluentTheme />
 		<Style Selector="ToolDockControl">
