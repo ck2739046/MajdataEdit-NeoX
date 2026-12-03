@@ -28,6 +28,13 @@
 				</WindowDrawnDecorationsTemplate>
 			</Setter>
 		</ControlTheme>
+
+		<!-- Dock 默认用系统强调色（#0078D4）画激活面板的标题条，整条高饱和蓝太抢眼。
+		     换成低饱和深蓝，只留"哪块是当前面板"的弱提示。Application.Resources 优先于
+		     Application.Styles 里的 DockFluentTheme，所以能覆盖它的语义 token。 -->
+		<SolidColorBrush x:Key="DockSurfaceHeaderActiveBrush" Color="#000d2f" />
+		<!-- 多个面板合并成 tab 时，选中 tab 的标题同样是强调蓝，一并压暗。 -->
+		<SolidColorBrush x:Key="DockTabSelectedForegroundBrush" Color="#000d2f" />
 	</Application.Resources>
 
 	<Application.Styles>
