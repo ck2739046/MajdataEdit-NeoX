@@ -221,8 +221,18 @@ public partial class MainWindow : Window
 
     private async void OnClosing(object? sender, WindowClosingEventArgs e)
     {
-        // 已放行，或确认框还开着（用户又点了一次关闭）：都交给已经在走的那一遍。
-        if (_closeConfirmed || _closeAsking) return;
+        // 收尾还在跑（确认框开着或 DisposeAsync 未完成）：这次关闭必须拦掉，
+        // 放行的话窗口会先关、收尾被跳过，会话标记/自动保存/布局都收不了尾。
+        // 必须先判 _closeAsking：_closeConfirmed 在 DisposeAsync 之前就置位了，
+        // 只按它放行会把收尾中的第二次关闭也放过去。
+        if (_closeAsking)
+        {
+            e.Cancel = true;
+            return;
+        }
+
+        // 收尾已结束，这是 finally 里自己发起的 Close()：放行。
+        if (_closeConfirmed) return;
 
         // 先拦住这次关闭：确认流程是异步的，等走完再自己 Close()。
         e.Cancel = true;

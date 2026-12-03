@@ -4,6 +4,7 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.PropertyGrid.Localization;
 using Avalonia.PropertyGrid.Services;
+using Avalonia.Threading;
 using MajdataEdit_NeoX.Base;
 using MajdataEdit_NeoX.Input;
 using MajdataEdit_NeoX.Services.FileDialog;
@@ -72,11 +73,18 @@ public partial class App : Application
         {
             var fileDialog = new AvaloniaFileDialogService(() => desktop.MainWindow?.StorageProvider);
 
-            desktop.MainWindow = new MainWindow
+            var mainWindow = new MainWindow
             {
                 DataContext = new MainViewModel(fileDialog),
             };
-            desktop.ShutdownMode = ShutdownMode.OnMainWindowClose;
+
+            // 不用 OnMainWindowClose：主窗口关闭时若窗口表里还留着 owned 窗口（比如保存确认框），
+            // Avalonia 会中止 shutdown 且不再重试，窗口没了但主循环继续跑，进程就残留了。
+            // 显式 Shutdown 走 force 分支，不受该中止条件影响；Post 出去避免在 Closed 事件里重入。
+            mainWindow.Closed += (_, _) => Dispatcher.UIThread.Post(() => desktop.Shutdown());
+
+            desktop.MainWindow = mainWindow;
+            desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
 
             // 集中给所有 Window 挂 InputManager:desktop.Windows 运行时是
             // AvaloniaList<Window>(实现 INotifyCollectionChanged)。MainWindow
