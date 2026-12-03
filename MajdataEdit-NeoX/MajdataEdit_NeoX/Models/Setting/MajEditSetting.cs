@@ -45,7 +45,7 @@ public class MajEditSetting
 
     [Category(LangKeys.Cat_Edit_AppearanceSetting)]
     [DisplayName(LangKeys.Set_WaveAnimated)]
-    public bool WaveAnimated { get; set; } = false;
+    public bool WaveAnimated { get; set; } = true;
 
     [Category(LangKeys.Cat_Edit_AppearanceSetting)]
     [DisplayName(LangKeys.Set_AutoFocusView)]
