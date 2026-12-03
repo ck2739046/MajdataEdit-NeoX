@@ -17,8 +17,7 @@
         Title="{Binding WindowTitle}"
         Plugins="{Binding Plugins}"
 
-        ExtendClientAreaToDecorationsHint="True"
-        ExtendClientAreaTitleBarHeightHint="40"
+        ExtendClientAreaToDecorationsHint="False"
         WindowDecorations="Full"
         WindowStartupLocation="CenterScreen"
 
@@ -237,26 +236,12 @@
                                VerticalAlignment="Center"/>
                 </Border>
 
+                <!-- 关闭自绘标题栏后，窗口控制交给系统标题栏；内嵌时由 HachiMiDX 管生命周期，
+                     这里不再放最小化/最大化/关闭按钮。保留空 StackPanel 以兼容代码里的 Visible 切换。 -->
                 <StackPanel x:Name="DesktopControls"
                             Grid.Column="5"
                             Orientation="Horizontal"
-                            WindowDecorationProperties.ElementRole="User">
-
-                    <Button Classes="Caption" Click="MinimizeWindow">
-                        <PathIcon Data="{StaticResource Icon.Minimize}" Width="10" Height="10"/>
-                    </Button>
-                    <Button Classes="Caption" Click="ToggleMaximizeWindow">
-                        <Panel>
-                            <PathIcon Data="{StaticResource Icon.Maximize}" Width="10" Height="10"
-                                      IsVisible="{Binding !#Root.IsMaximized}"/>
-                            <PathIcon Data="{StaticResource Icon.Restore}" Width="10" Height="10"
-                                      IsVisible="{Binding #Root.IsMaximized}"/>
-                        </Panel>
-                    </Button>
-                    <Button Classes="Caption Close" Click="CloseWindow">
-                        <PathIcon Data="{StaticResource Icon.Close}" Width="10" Height="10"/>
-                    </Button>
-                </StackPanel>
+                            WindowDecorationProperties.ElementRole="User" />
             </Grid>
         </Border>
 
