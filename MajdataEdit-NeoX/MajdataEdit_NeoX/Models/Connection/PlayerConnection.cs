@@ -27,6 +27,17 @@ namespace MajdataEdit_NeoX.Models.Connection;
 internal sealed class PlayerConnection : IAsyncDisposable
 {
     /// <summary>
+    /// 可合并的请求种类：等待区里同种类的旧请求会被最新一条顶掉，只保留最新快照。
+    /// 没列出来的请求（命令、查询）不合并，保证每次动作都送达。
+    /// </summary>
+    private enum RequestKind
+    {
+        None,
+        Options,
+        Simai,
+    }
+
+    /// <summary>
     /// 一个播放器连接。实现 <see cref="IMajProtocolClient"/> 来复用协议生成的按 OpCode 路由，
     /// 自己只管连接生命周期与请求排队。
     /// </summary>
@@ -38,16 +49,27 @@ internal sealed class PlayerConnection : IAsyncDisposable
         /// </summary>
         private static readonly TimeSpan ResponseTimeout = TimeSpan.FromSeconds(15);
 
+        private sealed class PendingRequest
+        {
+            public required RequestKind Kind { get; init; }
+            public required Type ResponseType { get; init; }
+            public required byte[] Packet { get; set; }
+            public List<TaskCompletionSource<bool>> Awaiters { get; } = [];
+        }
+
         private readonly PlayerConnection _owner;
         private readonly Channel<byte[]> _outgoing;
         private readonly SemaphoreSlim _connectGate = new(1, 1);
-        private readonly SemaphoreSlim _requestGate = new(1, 1);
+        private readonly Lock _queueLock = new();
+        private readonly List<PendingRequest> _waiting = [];
         private readonly CancellationTokenSource _lifetime = new();
         private readonly Lock _pendingLock = new();
 
         private WebSocket? _socket;
         private Task? _sendLoop;
+        private Task? _dispatchTask;
         private bool _disposed;
+        private bool _dispatching;
 
         // 一次只有一个请求在途：_pending 是它的等待槽，_pendingResponseType 用来认领响应。
         // 串行化是协议自带的约束（响应里没有请求 id，类型也唯一的只有同一时刻的一条请求）。
@@ -119,60 +141,119 @@ internal sealed class PlayerConnection : IAsyncDisposable
         public void Enqueue(byte[] packet) => _outgoing.Writer.TryWrite(packet);
 
         /// <summary>
-        /// 发一个请求并等它对应的响应，返回播放器是否 accepted。
-        /// 请求在 endpoint 内部串行：后来者等前一条响应回来才发出去，调用方因此不需要自己等空闲。
-        /// 断开、超时或取消都按未接受处理。
+        /// 把请求排进等待队列，由派发循环串行发送并等响应，返回播放器是否 accepted。
+        /// <paramref name="kind"/> 非 None 时，等待区里同种类的旧包会被最新一条顶掉；
+        /// 被顶掉的调用方和最终那条共享结果，免得 dirty 标记被假成功骗过。
         /// </summary>
-        public async Task<bool> RequestAsync<TResponse>(byte[] packet)
+        public Task<bool> RequestAsync<TResponse>(byte[] packet, RequestKind kind = RequestKind.None)
         {
-            if (!IsConnected) return false;
+            if (!IsConnected) return Task.FromResult(false);
 
-            try
-            {
-                await _requestGate.WaitAsync(_lifetime.Token);
-            }
-            catch (OperationCanceledException)
-            {
-                return false;
-            }
+            var completion = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
 
-            try
+            bool startDispatch = false;
+            lock (_queueLock)
             {
-                if (!IsConnected) return false;
+                if (_disposed) return Task.FromResult(false);
 
-                var pending = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-                lock (_pendingLock)
+                if (kind != RequestKind.None)
                 {
-                    _pending = pending;
-                    _pendingResponseType = typeof(TResponse);
+                    var waiting = _waiting.Find(item => item.Kind == kind);
+                    if (waiting is not null)
+                    {
+                        // 旧包还没发出去就被最新值顶掉：不新增队列条目，调用方等最终那条结算。
+                        waiting.Packet = packet;
+                        waiting.Awaiters.Add(completion);
+                        return completion.Task;
+                    }
                 }
 
-                Enqueue(packet);
-                return await pending.Task.WaitAsync(ResponseTimeout, _lifetime.Token);
-            }
-            catch (TimeoutException)
-            {
-                System.Diagnostics.Debug.WriteLine($"[PlayerConnection] {typeof(TResponse).Name} timeout {Ip}");
-                return false;
-            }
-            catch (OperationCanceledException)
-            {
-                return false;
-            }
-            catch (Exception ex)
-            {
-                System.Diagnostics.Debug.WriteLine($"[PlayerConnection] {typeof(TResponse).Name} {Ip}: {ex.Message}");
-                return false;
-            }
-            finally
-            {
-                lock (_pendingLock)
+                var request = new PendingRequest
                 {
-                    _pending = null;
-                    _pendingResponseType = null;
+                    Kind = kind,
+                    ResponseType = typeof(TResponse),
+                    Packet = packet,
+                };
+                request.Awaiters.Add(completion);
+                _waiting.Add(request);
+
+                // 队列空时派发循环已经退出，进新条目时再起一个。
+                if (!_dispatching)
+                {
+                    _dispatching = true;
+                    startDispatch = true;
                 }
-                _requestGate.Release();
             }
+
+            if (startDispatch) _dispatchTask = Task.Run(DispatchLoopAsync);
+            return completion.Task;
+        }
+
+        /// <summary>
+        /// 串行派发等待队列：一次只让一条请求在途，收到响应（或超时）后再发下一条。
+        /// 队列空了就退出，下一条请求进队时再起，避免空转。
+        /// </summary>
+        private async Task DispatchLoopAsync()
+        {
+            while (true)
+            {
+                PendingRequest request;
+                lock (_queueLock)
+                {
+                    if (_disposed || _waiting.Count == 0)
+                    {
+                        _dispatching = false;
+                        return;
+                    }
+
+                    request = _waiting[0];
+                    _waiting.RemoveAt(0);
+                }
+
+                if (!IsConnected)
+                {
+                    Settle(request, false);
+                    continue;
+                }
+
+                var accepted = false;
+                try
+                {
+                    var pending = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                    lock (_pendingLock)
+                    {
+                        _pending = pending;
+                        _pendingResponseType = request.ResponseType;
+                    }
+
+                    Enqueue(request.Packet);
+                    accepted = await pending.Task.WaitAsync(ResponseTimeout, _lifetime.Token);
+                }
+                catch (TimeoutException)
+                {
+                    System.Diagnostics.Debug.WriteLine($"[PlayerConnection] {request.ResponseType.Name} timeout {Ip}");
+                }
+                catch (OperationCanceledException) { }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Debug.WriteLine($"[PlayerConnection] {request.ResponseType.Name} {Ip}: {ex.Message}");
+                }
+                finally
+                {
+                    lock (_pendingLock)
+                    {
+                        _pending = null;
+                        _pendingResponseType = null;
+                    }
+                }
+
+                Settle(request, accepted);
+            }
+        }
+
+        private static void Settle(PendingRequest request, bool accepted)
+        {
+            foreach (var awaiter in request.Awaiters) awaiter.TrySetResult(accepted);
         }
 
         private async Task SendLoopAsync(CancellationToken ct)
@@ -241,8 +322,15 @@ internal sealed class PlayerConnection : IAsyncDisposable
 
         public async ValueTask DisposeAsync()
         {
-            if (_disposed) return;
-            _disposed = true;
+            List<PendingRequest> waiting;
+            lock (_queueLock)
+            {
+                if (_disposed) return;
+                _disposed = true;
+                waiting = [.. _waiting];
+                _waiting.Clear();
+            }
+            foreach (var request in waiting) Settle(request, false);
 
             _lifetime.Cancel();
             _outgoing.Writer.TryComplete();
@@ -262,9 +350,15 @@ internal sealed class PlayerConnection : IAsyncDisposable
                 catch { /* 发送循环自身的异常已在内部记录 */ }
             }
 
+            if (_dispatchTask is not null)
+            {
+                try { await _dispatchTask; }
+                catch (OperationCanceledException) { }
+                catch { /* 派发循环自身的异常已在内部记录 */ }
+            }
+
             _lifetime.Dispose();
             _connectGate.Dispose();
-            _requestGate.Dispose();
         }
     }
 
@@ -355,7 +449,7 @@ internal sealed class PlayerConnection : IAsyncDisposable
             hanabiVolume = volumeSetting.Hanabi,
 
             extra = BuildExtraOptionsJson(viewSetting),
-        }.ToBytes());
+        }.ToBytes(), RequestKind.Options);
 
     public Task<bool> SimaiAsync(string content, float offset, string title, string artist,
         string designer, string difficultyValue, int difficultyIndex)
@@ -368,7 +462,7 @@ internal sealed class PlayerConnection : IAsyncDisposable
             difficultyValue = difficultyValue,
             difficultyIndex = difficultyIndex,
             content = content,
-        }.ToBytes());
+        }.ToBytes(), RequestKind.Simai);
 
     /// <summary>
     /// 开始播放。协议用 <c>showIntroAnimation</c> / <c>record</c> 两个布尔量表达播放模式，
@@ -427,12 +521,14 @@ internal sealed class PlayerConnection : IAsyncDisposable
     /// 把一条请求发给所有已连接播放器并等各自的响应。任一播放器接受即算成功，
     /// 没有播放器在线时按失败处理。
     /// </summary>
-    private async Task<bool> BroadcastAsync<TResponse>(byte[] payload)
+    /// <param name="kind">可合并的种类；默认 None 表示每条都要单独送达。</param>
+    private async Task<bool> BroadcastAsync<TResponse>(byte[] payload, RequestKind kind = RequestKind.None)
     {
         var endpoints = SnapshotEndpoints().Where(endpoint => endpoint.IsConnected).ToArray();
         if (endpoints.Length == 0) return false;
 
-        var results = await Task.WhenAll(endpoints.Select(endpoint => endpoint.RequestAsync<TResponse>(payload)));
+        var results = await Task.WhenAll(
+            endpoints.Select(endpoint => endpoint.RequestAsync<TResponse>(payload, kind)));
         return results.Any(accepted => accepted);
     }
 
