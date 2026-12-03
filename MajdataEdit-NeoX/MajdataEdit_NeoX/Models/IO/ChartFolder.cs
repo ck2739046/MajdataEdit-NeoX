@@ -31,13 +31,33 @@ public sealed class ChartFolder
 
     private static readonly string[] TrackNames = ["track.mp3", "track.ogg"];
 
-    private ChartFolder(IStorageFolder folder, string sessionKey)
+    private ChartFolder(
+        IStorageFolder folder,
+        string sessionKey,
+        string maidataFileName,
+        string? explicitTrackName,
+        string? explicitVideoName)
     {
         Folder = folder;
         SessionKey = sessionKey;
+        MaidataFileName = maidataFileName;
+        ExplicitTrackName = explicitTrackName;
+        ExplicitVideoName = explicitVideoName;
     }
 
     public IStorageFolder Folder { get; }
+
+    /// <summary>实际读取/写回的 maidata 文件名；HachimiDX 显式加载时可能不是 <c>maidata.txt</c>。</summary>
+    public string MaidataFileName { get; }
+
+    /// <summary>显式指定的 track 文件名；<c>null</c> 表示按 <c>track.mp3/ogg</c> 扫描。</summary>
+    public string? ExplicitTrackName { get; }
+
+    /// <summary>
+    /// 显式指定的 pv 文件名；<c>null</c> 表示按 <c>pv.*</c>/<c>bg.mp4</c> 扫描，
+    /// 空串表示 HachimiDX 明确不给 View 提供 pv。
+    /// </summary>
+    public string? ExplicitVideoName { get; private set; }
 
     /// <summary>
     /// 谱面会话的持久标识，用于编辑记录的存取。优先用目录的 bookmark（跨重启稳定），
@@ -66,18 +86,29 @@ public sealed class ChartFolder
     /// <summary>
     /// 打开一个谱面目录。<paramref name="createMaidata"/> 为 true 时（新建谱面）
     /// 会在缺失时创建一个空的 <c>maidata.txt</c>。
+    ///
+    /// 三个可空参数供外部显式加载（HachimiDX）使用：给了就不再按目录约定自动搜索。
     /// </summary>
+    /// <param name="maidataName">maidata 文件名；null 用 <c>maidata.txt</c>。</param>
+    /// <param name="trackName">track 文件名；null 按 <c>track.mp3/ogg</c> 扫描。</param>
+    /// <param name="videoName">pv 文件名；null 按 <c>pv.*</c>/<c>bg.mp4</c> 扫描，空串表示没有 pv。</param>
     /// <returns>目录里缺少 maidata.txt 或 track 时返回 <c>null</c>。</returns>
-    public static async Task<ChartFolder?> OpenAsync(IStorageFolder folder, bool createMaidata = false)
+    public static async Task<ChartFolder?> OpenAsync(
+        IStorageFolder folder,
+        bool createMaidata = false,
+        string? maidataName = null,
+        string? trackName = null,
+        string? videoName = null)
     {
+        var maidataFileName = string.IsNullOrWhiteSpace(maidataName) ? MaidataName : maidataName;
         var sessionKey = await GetSessionKeyAsync(folder);
-        var chart = new ChartFolder(folder, sessionKey);
+        var chart = new ChartFolder(folder, sessionKey, maidataFileName, trackName, videoName);
 
-        chart.Maidata = await GetFileAsync(folder, MaidataName);
+        chart.Maidata = await GetFileAsync(folder, chart.MaidataFileName);
         if (chart.Maidata is null)
         {
             if (!createMaidata) return null;
-            chart.Maidata = await folder.CreateFileAsync(MaidataName);
+            chart.Maidata = await folder.CreateFileAsync(chart.MaidataFileName);
         }
 
         await chart.ScanAsync();
@@ -87,7 +118,7 @@ public sealed class ChartFolder
     /// <summary>重新扫描目录内容（重载谱面时用）。</summary>
     public async Task RefreshAsync()
     {
-        Maidata = await GetFileAsync(Folder, MaidataName);
+        Maidata = await GetFileAsync(Folder, MaidataFileName);
         await ScanAsync();
     }
 
@@ -103,8 +134,8 @@ public sealed class ChartFolder
     {
         // 用 CreateFileAsync 而不是直接 OpenWriteAsync：前者会把已存在的文件截断，
         // 否则写短内容时旧内容的尾巴会留在文件里。
-        var file = await Folder.CreateFileAsync(MaidataName)
-            ?? throw new IOException($"Cannot create {MaidataName}.");
+        var file = await Folder.CreateFileAsync(MaidataFileName)
+            ?? throw new IOException($"Cannot create {MaidataFileName}.");
         await using (var stream = await file.OpenWriteAsync())
         {
             await stream.WriteAsync(Encoding.UTF8.GetBytes(text));
@@ -147,6 +178,11 @@ public sealed class ChartFolder
                 ?? throw new IOException($"Cannot create {prefix + extension}.");
             await CopyAsync(temp, destination);
 
+            // 导入后目录里就有规范命名的 pv.* 了；之前 HachimiDX 指定的显式 pv
+            // 可能已经变旧，清掉显式名，让后续扫描按目录约定走。
+            if (kind == ChartMediaKind.Video)
+                ExplicitVideoName = null;
+
             await RefreshAsync();
             return destination;
         }
@@ -158,17 +194,28 @@ public sealed class ChartFolder
 
     private async Task ScanAsync()
     {
-        Track = null;
-        foreach (var name in TrackNames)
+        if (ExplicitTrackName is null)
         {
-            Track = await GetFileAsync(Folder, name);
-            if (Track is not null) break;
+            Track = null;
+            foreach (var name in TrackNames)
+            {
+                Track = await GetFileAsync(Folder, name);
+                if (Track is not null) break;
+            }
+        }
+        else
+        {
+            Track = await GetFileAsync(Folder, ExplicitTrackName);
         }
 
         var files = (await GetItemsAsync(Folder)).OfType<IStorageFile>().ToArray();
         Cover = files.FirstOrDefault(file => MatchesMedia(file.Name, PrefixOf(ChartMediaKind.Cover), ChartMediaKind.Cover));
-        Video = files.FirstOrDefault(file => MatchesMedia(file.Name, PrefixOf(ChartMediaKind.Video), ChartMediaKind.Video))
-            ?? await GetFileAsync(Folder, "bg.mp4");
+        Video = ExplicitVideoName is null
+            ? files.FirstOrDefault(file => MatchesMedia(file.Name, PrefixOf(ChartMediaKind.Video), ChartMediaKind.Video))
+                ?? await GetFileAsync(Folder, "bg.mp4")
+            : ExplicitVideoName.Length == 0
+                ? null
+                : await GetFileAsync(Folder, ExplicitVideoName);
     }
 
     private static string PrefixOf(ChartMediaKind kind) =>

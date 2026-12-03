@@ -96,6 +96,8 @@ public partial class MainViewModel : ViewModelBase, IAsyncDisposable
         Factory = new MainDockFactory(this);
         Layout = LoadLayout() ?? Factory.CreateLayout()!;
         Factory.InitLayout(Layout);
+
+        InitializeHachimiDxIpc();
     }
 
     // 子VM
@@ -593,13 +595,26 @@ public partial class MainViewModel : ViewModelBase, IAsyncDisposable
     /// 新建谱面：目录里还没有 <c>maidata.txt</c> 时就地建空文件并给一张空白谱面；
     /// 目录里已经有的时候先提示一声，然后照常打开它。
     /// </param>
+    /// <param name="maidataName">maidata 文件名；null 用 <c>maidata.txt</c>。</param>
+    /// <param name="trackName">track 文件名；null 按 <c>track.mp3/ogg</c> 扫描。</param>
+    /// <param name="videoName">pv 文件名；null 按 <c>pv.*</c>/<c>bg.mp4</c> 扫描，空串表示没有 pv。</param>
     /// <returns>目录里没有 track 时返回 <c>false</c>，且不改动当前已打开的谱面。</returns>
-    private async Task<bool> OpenChartAsync(IStorageFolder folder, bool newChart = false)
+    private async Task<bool> OpenChartAsync(
+        IStorageFolder folder,
+        bool newChart = false,
+        string? maidataName = null,
+        string? trackName = null,
+        string? videoName = null)
     {
-        var hasMaidata = await HasMaidataAsync(folder);
+        var hasMaidata = await HasMaidataAsync(folder, maidataName ?? ChartFolder.MaidataName);
         var blank = newChart && !hasMaidata;
 
-        var chart = await ChartFolder.OpenAsync(folder, createMaidata: blank);
+        var chart = await ChartFolder.OpenAsync(
+            folder,
+            createMaidata: blank,
+            maidataName: maidataName,
+            trackName: trackName,
+            videoName: videoName);
         if (chart is null) return false;
 
         // 想新建但目录里已经有一份：不覆盖，提示一声后按打开处理。
@@ -624,12 +639,12 @@ public partial class MainViewModel : ViewModelBase, IAsyncDisposable
         return true;
     }
 
-    /// <summary>目录里是否已经有 <c>maidata.txt</c></summary>
-    private static async Task<bool> HasMaidataAsync(IStorageFolder folder)
+    /// <summary>目录里是否已经有指定名字的 maidata 文件。</summary>
+    private static async Task<bool> HasMaidataAsync(IStorageFolder folder, string maidataName)
     {
         try
         {
-            return await folder.GetFileAsync(ChartFolder.MaidataName) is not null;
+            return await folder.GetFileAsync(maidataName) is not null;
         }
         catch
         {
@@ -887,7 +902,12 @@ public partial class MainViewModel : ViewModelBase, IAsyncDisposable
         if (!await ConfirmLeaveChartAsync()) return;
 
         // OpenChartAsync 内部会重新扫描目录，无需先 Refresh。
-        await OpenChartAsync(_chartFolder.Folder);
+        // 带上当前谱面的文件名：HachimiDX 显式 load 过的 track/pv 重载时继续复用。
+        await OpenChartAsync(
+            _chartFolder.Folder,
+            maidataName: _chartFolder.MaidataFileName,
+            trackName: _chartFolder.ExplicitTrackName,
+            videoName: _chartFolder.ExplicitVideoName);
     }
 
 
@@ -1311,6 +1331,7 @@ public partial class MainViewModel : ViewModelBase, IAsyncDisposable
 
         PlayheadTime = time;
         _playheadSync.TryWrite(time);
+        BroadcastSeek(time);
     }
 
     #endregion
@@ -1427,6 +1448,7 @@ public partial class MainViewModel : ViewModelBase, IAsyncDisposable
         await _autoSave.FlushAndSuspendAsync();
 
         await Task.Delay(33); // 这里等一下Tick结束
+        var pausedAt = PlayheadTime;
         // 纯暂停保留本段起点，交给之后的停止键回退；停止则用完即清。
         if (keepCurrentPlayhead != true)
         {
@@ -1435,6 +1457,9 @@ public partial class MainViewModel : ViewModelBase, IAsyncDisposable
             _lastPlayTime = null;
         }
         _playheadSync.TryWrite(PlayheadTime);
+        // 停止会把播放头拉回本段起点：HachimiDX 的视频也要跟到新位置。
+        if (Math.Abs(PlayheadTime - pausedAt) > 1e-6)
+            BroadcastSeek(PlayheadTime);
 
         // 播放中的谱面变更会被 ParseAsync 跳过；暂停后立刻补发，避免拖到下一次 Play。
         if (!_pushedChart)
@@ -1548,6 +1573,10 @@ public partial class MainViewModel : ViewModelBase, IAsyncDisposable
         _timelineSpeed = PlaybackSpeed;
         // 共享内存可用时播放头由视图写，本地钟只是它的替补，照常起搏即可。
         _timelineClock.Restart();
+
+        // HachimiDX 的同步播放器：IncludeOp 的 5 秒开场动画由它延迟对齐；
+        // Record 是导出流程，和外部视频同步无关，不广播。
+        BroadcastPlay(PlayheadTime, PlaybackSpeed, mode is PlaybackMode.IncludeOp ? 5.0 : 0.0);
     }
     private void EnterPaused()
     {
@@ -1556,6 +1585,7 @@ public partial class MainViewModel : ViewModelBase, IAsyncDisposable
         // 播放期间编辑器的写是关着的，停下来的这一刻要立刻把位置交给视图，
         // 否则它会停在自己最后写下的那个值上等下一次写入。
         _playheadSync.TryWrite(PlayheadTime);
+        BroadcastPause(PlayheadTime);
     }
 
     /// <summary>
@@ -1612,6 +1642,8 @@ public partial class MainViewModel : ViewModelBase, IAsyncDisposable
         if (InputManager.Instance.IsControl)
         {
             PlayheadTime = caretTime;
+            // Ctrl + 点击/方向键是显式跳播放头；HachimiDX 的视频也要跟过去。
+            BroadcastSeek(caretTime);
         }
     }
     partial void OnPlayheadTimeChanged(double value)
@@ -1684,6 +1716,7 @@ public partial class MainViewModel : ViewModelBase, IAsyncDisposable
         SaveChartEditRecord();
         SaveLayout();
 
+        _hachimiDxIpc.Dispose();
         await _player.DisposeAsync();
         _chartEditStore.Dispose();
         _pluginsMng.Dispose();

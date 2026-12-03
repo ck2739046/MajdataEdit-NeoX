@@ -88,12 +88,12 @@ internal static class MessageBox
     /// 是 / 否询问，但把「弹窗本身没弹出来」和「用户点了否」区分开：
     /// 前者返回 <c>null</c>，调用方可以据此决定不要把「已经问过了」记下来。
     /// </summary>
-    public static async Task<bool?> TryConfirmAsync(string content, string title)
+    public static async Task<bool?> TryConfirmAsync(string content, string title, Icon icon = Icon.Info)
     {
         try
         {
             var result = await MessageBoxManager
-                .GetMessageBoxStandard(title, content, ButtonEnum.YesNo, Icon.Info)
+                .GetMessageBoxStandard(title, content, ButtonEnum.YesNo, icon)
                 .ShowWindowDialogAsync();
             return result == ButtonResult.Yes;
         }

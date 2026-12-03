@@ -1,4 +1,4 @@
-﻿using Avalonia;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Data;
 using Avalonia.Interactivity;
@@ -242,7 +242,10 @@ public partial class MainWindow : Window
             _closeAsking = true;
 
             // 还有没落盘的改动就先问一句；用户取消就留在窗口里，下次关闭重来一遍。
-            if (DataContext is MainViewModel vm && !await vm.ConfirmLeaveChartAsync())
+            // HachimiDX 的 exit 已在 OnHachimiExit 里问过 Yes/No，这里不要再弹三选一。
+            if (DataContext is MainViewModel vm &&
+                !vm.IsExitRequestedByHachimi &&
+                !await vm.ConfirmLeaveChartAsync())
                 return;
 
             _closeConfirmed = true;
